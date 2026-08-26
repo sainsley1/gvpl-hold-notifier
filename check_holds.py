@@ -5,7 +5,7 @@ GVPL (Greater Victoria Public Library) Hold Notifier
 Automated library hold checker for SirsiDynix Enterprise (gvpl.ca).
 Bypasses Cloudflare WAF / JS verification using headless browser automation,
 parses patron hold statuses from config file credentials, and dispatches
-notifications via Desktop (notify-send) and Twilio WhatsApp.
+notifications via Desktop (notify-send) and Twilio SMS.
 """
 
 import os
@@ -82,37 +82,6 @@ def notify_desktop(title, message):
     except Exception as e:
         print(f"Desktop notification failed: {e}")
 
-def notify_twilio_whatsapp(sid, auth_token, from_num, to_num, message):
-    if not (sid and auth_token and from_num and to_num):
-        return
-    try:
-        import urllib.parse
-        import urllib.request
-        import base64
-
-        url = f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Messages.json"
-        if not from_num.startswith("whatsapp:"):
-            from_num = f"whatsapp:{from_num}"
-        if not to_num.startswith("whatsapp:"):
-            to_num = f"whatsapp:{to_num}"
-
-        data = urllib.parse.urlencode({
-            "From": from_num,
-            "To": to_num,
-            "Body": message
-        }).encode('utf-8')
-
-        req = urllib.request.Request(url, data=data)
-        auth_header = base64.b64encode(f"{sid}:{auth_token}".encode('utf-8')).decode('utf-8')
-        req.add_header("Authorization", f"Basic {auth_header}")
-        req.add_header("Content-Type", "application/x-www-form-urlencoded")
-
-        with urllib.request.urlopen(req, timeout=10) as response:
-            if response.status in (200, 201):
-                print(f"Twilio WhatsApp notification sent successfully to {to_num}.")
-    except Exception as e:
-        print(f"Twilio WhatsApp notification to {to_num} failed: {e}")
-
 def notify_twilio_sms(sid, auth_token, from_num, to_num, message):
     if not (sid and auth_token and from_num and to_num):
         return
@@ -149,16 +118,6 @@ def get_to_numbers(creds):
     elif isinstance(to_val, str) and to_val.strip():
         return [n.strip() for n in to_val.split(",") if n.strip()]
     return []
-
-def send_whatsapp_notifications(creds, message):
-    sid = str(creds.get("twilio_account_sid", "")).strip()
-    auth_token = str(creds.get("twilio_auth_token", "")).strip()
-    from_num = str(creds.get("twilio_whatsapp_from", creds.get("twilio_from_number", ""))).strip()
-    to_numbers = get_to_numbers(creds)
-
-    if sid and auth_token and from_num and to_numbers:
-        for to_num in to_numbers:
-            notify_twilio_whatsapp(sid, auth_token, from_num, to_num, message)
 
 def send_sms_notifications(creds, message):
     sid = str(creds.get("twilio_account_sid", "")).strip()
@@ -409,13 +368,11 @@ def main():
         if channels is not None:
             if "desktop" in channels:
                 notify_desktop("📚 GVPL Library Holds Update", notification_body)
-            if "whatsapp" in channels:
-                send_whatsapp_notifications(creds, notification_body)
             if "sms" in channels:
                 send_sms_notifications(creds, notification_body)
         else:
             notify_desktop("📚 GVPL Library Holds Update", notification_body)
-            send_whatsapp_notifications(creds, notification_body)
+            send_sms_notifications(creds, notification_body)
         
     if not args.dry_run:
         save_current_state(args.state, current_state)

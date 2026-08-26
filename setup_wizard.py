@@ -3,7 +3,7 @@
 GVPL Hold Notifier - Interactive Configuration Wizard
 ------------------------------------------------------
 Guides the user through setting up patrons/cards, notification preferences
-(Desktop, WhatsApp, SMS), and Twilio API credentials.
+(Desktop, SMS), and Twilio API credentials.
 """
 
 import os
@@ -73,8 +73,7 @@ def run_wizard(config_path=DEFAULT_CREDENTIALS_FILE):
     print_header("2. Notification Channels")
     print("How would you like to receive hold notifications?")
     print("  1) Linux Desktop Notifications (notify-send)")
-    print("  2) WhatsApp (via Twilio)")
-    print("  3) SMS (via Twilio)")
+    print("  2) SMS (via Twilio)")
     
     channels = []
     while True:
@@ -88,9 +87,7 @@ def run_wizard(config_path=DEFAULT_CREDENTIALS_FILE):
         for choice in raw_choices:
             if choice == "1" and "desktop" not in selected_channels:
                 selected_channels.append("desktop")
-            elif choice == "2" and "whatsapp" not in selected_channels:
-                selected_channels.append("whatsapp")
-            elif choice == "3" and "sms" not in selected_channels:
+            elif choice == "2" and "sms" not in selected_channels:
                 selected_channels.append("sms")
             else:
                 valid = False
@@ -99,18 +96,17 @@ def run_wizard(config_path=DEFAULT_CREDENTIALS_FILE):
         if valid and selected_channels:
             channels = selected_channels
             break
-        print(f"{YELLOW}Invalid choice(s). Enter numbers 1, 2, or 3 separated by commas.{RESET}")
+        print(f"{YELLOW}Invalid choice(s). Enter numbers 1 or 2 separated by commas.{RESET}")
 
-    # 3. Twilio Configuration (if WhatsApp or SMS selected)
+    # 3. Twilio SMS Configuration (if SMS selected)
     twilio_account_sid = ""
     twilio_auth_token = ""
     twilio_from_number = ""
-    twilio_whatsapp_from = ""
     twilio_to_numbers = []
 
-    needs_twilio = ("whatsapp" in channels) or ("sms" in channels)
+    needs_twilio = "sms" in channels
     if needs_twilio:
-        print_header("3. Twilio Notification Setup")
+        print_header("3. Twilio SMS Setup")
         
         # Phone numbers to send to
         num_recipients = prompt_int("How many phone numbers should receive notifications?", min_val=1, default=1)
@@ -123,14 +119,7 @@ def run_wizard(config_path=DEFAULT_CREDENTIALS_FILE):
         # Twilio API credentials
         twilio_account_sid = prompt_non_empty("Twilio Account SID (starts with AC)")
         twilio_auth_token = prompt_non_empty("Twilio Auth Token")
-
-        if "sms" in channels:
-            twilio_from_number = prompt_non_empty("Twilio Sender SMS Phone Number (e.g., +18005550199)")
-
-        if "whatsapp" in channels:
-            twilio_whatsapp_from = prompt_non_empty("Twilio WhatsApp From Number", default="whatsapp:+14155238886")
-            if not twilio_whatsapp_from.startswith("whatsapp:"):
-                twilio_whatsapp_from = f"whatsapp:{twilio_whatsapp_from}"
+        twilio_from_number = prompt_non_empty("Twilio Sender SMS Phone Number (e.g., +18005550199)")
 
     # 4. Summary & Save
     print_header("4. Configuration Summary")
@@ -141,12 +130,9 @@ def run_wizard(config_path=DEFAULT_CREDENTIALS_FILE):
     print(f"{BOLD}Enabled Notification Channels:{RESET} {', '.join([c.upper() for c in channels])}")
     
     if needs_twilio:
-        print(f"{BOLD}Twilio Recipients:{RESET} {', '.join(twilio_to_numbers)}")
+        print(f"{BOLD}Twilio SMS Recipients:{RESET} {', '.join(twilio_to_numbers)}")
         print(f"{BOLD}Twilio Account SID:{RESET} {twilio_account_sid[:6]}...")
-        if twilio_from_number:
-            print(f"{BOLD}Twilio SMS From Number:{RESET} {twilio_from_number}")
-        if twilio_whatsapp_from:
-            print(f"{BOLD}Twilio WhatsApp From Number:{RESET} {twilio_whatsapp_from}")
+        print(f"{BOLD}Twilio SMS From Number:{RESET} {twilio_from_number}")
 
     config_data = {
         "cards": cards,
@@ -157,10 +143,7 @@ def run_wizard(config_path=DEFAULT_CREDENTIALS_FILE):
         config_data["twilio_account_sid"] = twilio_account_sid
         config_data["twilio_auth_token"] = twilio_auth_token
         config_data["twilio_to_numbers"] = twilio_to_numbers
-        if twilio_from_number:
-            config_data["twilio_from_number"] = twilio_from_number
-        if twilio_whatsapp_from:
-            config_data["twilio_whatsapp_from"] = twilio_whatsapp_from
+        config_data["twilio_from_number"] = twilio_from_number
 
     print("")
     save_confirm = input(f"Save configuration to {config_path}? [Y/n]: ").strip().lower()
